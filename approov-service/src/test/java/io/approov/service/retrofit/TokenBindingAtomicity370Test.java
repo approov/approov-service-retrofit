@@ -22,6 +22,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.criticalblue.approovsdk.Approov;
+import com.criticalblue.minisdk.testing.AttesterProxyController;
 
 import org.junit.After;
 import org.junit.Before;
@@ -108,7 +109,8 @@ public class TokenBindingAtomicity370Test {
                 return new MockResponse().setBody("ok");
             }
         });
-        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, "reinit-binding-atomic");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
         ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder());
     }
 

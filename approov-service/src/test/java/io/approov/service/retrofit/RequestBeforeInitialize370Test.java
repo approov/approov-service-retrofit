@@ -22,6 +22,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.criticalblue.minisdk.testing.AttesterProxyController;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -125,7 +127,8 @@ public class RequestBeforeInitialize370Test {
         OkHttpClient client = ApproovService.getOkHttpClient();
         LocalHttpsFixture.assertNoApproovHeaders(sendWithPlaceholders(client));
 
-        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, "reinit-protect");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
 
         fixture.server.enqueue(new MockResponse().setBody("ok"));
         try (Response response = client.newCall(new Request.Builder()

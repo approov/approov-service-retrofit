@@ -24,6 +24,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.util.Log;
 
+import com.criticalblue.minisdk.testing.AttesterProxyController;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -124,7 +126,8 @@ public class LoggingLevel370Test {
     // info, with debug logging enabled for the ApproovService tag if asked, and
     // returns the token lines logged for it
     private List<String> tokenLinesForAProtectedRequest(boolean debugTag) throws Exception {
-        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, "reinit-logging-level");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
         ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder());
         fixture.server.enqueue(new MockResponse().setBody("ok"));
         HttpUrl url = fixture.server.url("/v1/items").newBuilder()
@@ -218,7 +221,8 @@ public class LoggingLevel370Test {
     public void aLevelSetBeforeInitializeSurvivesIt() {
         // OFF before initialize: initialize logs nothing, and the lines after it neither
         ApproovService.setLoggingLevel(ApproovLogLevel.OFF);
-        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, "reinit-logging-before");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
         ApproovService.setTokenHeader("Probe-Token", "");
         ApproovService.getOkHttpClient();
         assertEquals("layer lines at OFF across initialize", 0, layerLogs().size());
@@ -227,7 +231,8 @@ public class LoggingLevel370Test {
         ApproovService.reset();
         ShadowLog.reset();
         ApproovService.setLoggingLevel(ApproovLogLevel.DEBUG);
-        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, "reinit-logging-before-debug");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
         ApproovService.setTokenHeader("Probe-Token", "");
         assertTrue("debug after initialize", logged(Log.DEBUG, DEBUG_LINE));
     }

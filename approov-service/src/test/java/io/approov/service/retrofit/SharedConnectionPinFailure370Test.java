@@ -143,7 +143,8 @@ public class SharedConnectionPinFailure370Test {
         AttesterProxyController.loadScenarioJson("{\"activeCase\": \"coalesced\", \"cases\": {\"coalesced\": {"
                 + "\"protectedDomains\": [\"a.test\", \"b.test\"],"
                 + "\"pins\": {\"public-key-sha256\": {\"a.test\": [], \"b.test\": " + bPins + "}}}}}");
-        ApproovService.initialize(context, CONFIG, "reinit-coalesced");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(context, CONFIG, null);
         ApproovService.setOkHttpClientBuilder(builder);
     }
 

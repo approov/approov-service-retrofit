@@ -96,7 +96,8 @@ public class PublicSurface370Test {
         assertEnabledFlags("before initialize", false, false);
         ApproovService.initialize(ApplicationProvider.getApplicationContext(), "");
         assertEnabledFlags("bypass mode", true, false);
-        ApproovService.initialize(ApplicationProvider.getApplicationContext(), CONFIG, "reinit-surface-flags");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(ApplicationProvider.getApplicationContext(), CONFIG, null);
         assertEnabledFlags("protection enabled", true, true);
     }
 
@@ -134,7 +135,8 @@ public class PublicSurface370Test {
             assertEquals("no SDK call", Collections.<String>emptyList(), sdk.snapshot());
         }
 
-        ApproovService.initialize(ApplicationProvider.getApplicationContext(), CONFIG, "reinit-surface");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(ApplicationProvider.getApplicationContext(), CONFIG, null);
         sdk.calls.clear();
         ApproovService.setInstallAttrsInToken("signed-jwt-1");
         ApproovService.setInstallAttributes("signed-jwt-2");
@@ -153,7 +155,8 @@ public class PublicSurface370Test {
                 throw thrown;
             }
         });
-        ApproovService.initialize(ApplicationProvider.getApplicationContext(), CONFIG, "reinit-surface-failure");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(ApplicationProvider.getApplicationContext(), CONFIG, null);
         ApproovException restored = assertThrows(ApproovException.class,
                 () -> ApproovService.setInstallAttrsInToken("signed-jwt"));
         ApproovException current = assertThrows(ApproovException.class,
@@ -214,7 +217,8 @@ public class PublicSurface370Test {
     public void theDeprecatedProcessedRequestSignsAsTheProcessedRequestHookDoes() throws Exception {
         ApproovService.reset();
         AttesterProxyController.reset();
-        ApproovService.initialize(ApplicationProvider.getApplicationContext(), CONFIG, "reinit-surface-signing");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(ApplicationProvider.getApplicationContext(), CONFIG, null);
         ApproovDefaultMessageSigning signing = new ApproovDefaultMessageSigning()
                 .setDefaultFactory(ApproovDefaultMessageSigning.generateDefaultSignatureParametersFactory());
         Request request = new Request.Builder().url("https://api.example.com/p").header("Approov-Token", "t.o.k")

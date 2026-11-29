@@ -83,8 +83,9 @@ public class PinKeyMatching370Test {
         AttesterProxyController.loadScenarioJson("{\"activeCase\": \"keys\", \"cases\": {\"keys\": {"
                 + "\"protectedDomains\": [\"" + HOST + "\"],"
                 + "\"pins\": {\"public-key-sha256\": {" + pinEntries + "}}}}}");
+        AttesterProxyController.resetSdkForTesting();
         ApproovService.initialize(ApplicationProvider.getApplicationContext(), LocalHttpsFixture.CONFIG,
-                "reinit-keys-" + pinEntries);
+                null);
         return new ApproovPinningInterceptor();
     }
 

@@ -354,7 +354,8 @@ public class ProtectedChannels370Test {
                 + "\"protectedDomains\": [\"localhost\"],"
                 + "\"pins\": {\"public-key-sha256\": {" + pinEntries + "}},"
                 + "\"initialSecureStrings\": {\"" + PLACEHOLDER + "\": \"" + SECRET + "\"}}}}");
-        ApproovService.initialize(fixture.context, TwoOriginFixture.CONFIG, "reinit-" + name);
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, TwoOriginFixture.CONFIG, null);
         // initialize resets the configuration, so the test's configuration and mutator are set again
         configure();
         ApproovService.setServiceMutator(mutator);

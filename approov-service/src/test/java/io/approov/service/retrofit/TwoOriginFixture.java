@@ -111,7 +111,8 @@ final class TwoOriginFixture {
 
     /** Initializes the layer with Approov protection enabled. */
     void initialize() {
-        ApproovService.initialize(context, CONFIG, "reinit-two-origin");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(context, CONFIG, null);
     }
 
     void shutdown() throws Exception {

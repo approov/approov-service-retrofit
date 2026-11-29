@@ -23,6 +23,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.util.Log;
 
+import com.criticalblue.minisdk.testing.AttesterProxyController;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -61,7 +63,8 @@ public class QueryParamKey370Test {
         ApproovService.reset();
         // redaction is checked at the most verbose level, the loggable token included
         ApproovService.setLoggingLevel(ApproovLogLevel.DEBUG);
-        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, "reinit-query-key");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
         ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder());
         assertEquals("the-secret", ApproovService.fetchSecureString("PH", "the-secret"));
         assertEquals("v1", ApproovService.fetchSecureString("PH1", "v1"));

@@ -76,7 +76,8 @@ public class EmptyManagedTrustRoots370Test {
                 + "\"protectedDomains\": [\"localhost\"],"
                 + "\"pins\": {\"public-key-sha256\": {\"localhost\": " + own
                 + ((managed == null) ? "" : ", \"*\": " + managed) + "}}}}}");
-        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, "reinit-mtr-" + own + managed);
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
         ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder());
     }
 

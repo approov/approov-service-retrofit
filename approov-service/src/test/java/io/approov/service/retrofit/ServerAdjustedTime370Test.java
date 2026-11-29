@@ -24,6 +24,8 @@ import static org.junit.Assert.fail;
 
 import android.util.Log;
 
+import com.criticalblue.minisdk.testing.AttesterProxyController;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -86,7 +88,8 @@ public class ServerAdjustedTime370Test {
         ApproovService.reset();
         sdk = new ServerTimeSdk();
         RecordingSdk.install(sdk);
-        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, "reinit-server-time");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
         TestSigning.install();
         ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder());
         ShadowLog.reset();

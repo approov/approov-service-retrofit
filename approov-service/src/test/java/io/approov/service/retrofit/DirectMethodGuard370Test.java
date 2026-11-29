@@ -69,7 +69,8 @@ public class DirectMethodGuard370Test {
         AttesterProxyController.reset();
         // the SDK is initialized elsewhere in the process, so a missing guard would
         // reach a working SDK rather than fail inside it
-        Approov.initialize(context, CONFIG, "auto", "reinit-guard-setup");
+        AttesterProxyController.resetSdkForTesting();
+        Approov.initialize(context, CONFIG, "auto", null);
         ApproovService.reset();
         sdk = RecordingSdk.install();
     }
@@ -190,7 +191,8 @@ public class DirectMethodGuard370Test {
 
     @Test
     public void guardedMethodsWorkOnceProtected() throws Exception {
-        ApproovService.initialize(context, CONFIG, "reinit-guard");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(context, CONFIG, null);
         sdk.calls.clear();
         ApproovService.getDeviceID();
         ApproovService.setDataHashInToken("data");

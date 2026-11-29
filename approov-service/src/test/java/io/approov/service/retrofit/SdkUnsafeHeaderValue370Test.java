@@ -63,7 +63,8 @@ public class SdkUnsafeHeaderValue370Test {
         ApproovService.reset();
         // the default level: at DEBUG the SDK's loggable token, which carries the
         // trace ID, is logged by design
-        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, "reinit-sdk-unsafe-header");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
         ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder());
         probe = new RequestPathProbe(fixture);
     }

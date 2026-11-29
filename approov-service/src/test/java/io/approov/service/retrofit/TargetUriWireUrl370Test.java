@@ -26,6 +26,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import com.criticalblue.approovsdk.Approov;
+import com.criticalblue.minisdk.testing.AttesterProxyController;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -109,7 +110,8 @@ public class TargetUriWireUrl370Test {
         fixture = new LocalHttpsFixture(false);
         ApproovService.reset();
         RecordingSdk.install(new OriginTokenFetchSdk());
-        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, "reinit-wire-url");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
         // HTTP/1.1 so that the server sees a real request line and Host header
         ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder()
                 .protocols(Collections.singletonList(Protocol.HTTP_1_1)));

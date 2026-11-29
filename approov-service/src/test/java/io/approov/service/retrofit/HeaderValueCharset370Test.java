@@ -24,6 +24,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.util.Log;
 
+import com.criticalblue.minisdk.testing.AttesterProxyController;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -87,7 +89,8 @@ public class HeaderValueCharset370Test {
         ApproovService.reset();
         // redaction is checked at the most verbose level, the loggable token included
         ApproovService.setLoggingLevel(ApproovLogLevel.DEBUG);
-        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, "reinit-header-charset");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
         ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder());
         // app instance secure strings: the SDK returns a new definition unchanged
         for (int i = 0; i < UNSAFE_VALUES.length; i++)

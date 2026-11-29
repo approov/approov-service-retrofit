@@ -121,7 +121,8 @@ public class SecretsOnlyApi370Test {
                 + "\"initialSecureStrings\": {\"" + PLACEHOLDER + "\": \"" + SECRET + "\"}}}}");
         ApproovService.reset();
         // a comment of its own, so that the mini-SDK takes this scenario's pins
-        ApproovService.initialize(context, CONFIG, "reinit-" + name);
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(context, CONFIG, null);
         ApproovService.addSubstitutionHeader("Api-Key", null);
         ApproovService.addSubstitutionQueryParam("key");
         TestSigning.install();

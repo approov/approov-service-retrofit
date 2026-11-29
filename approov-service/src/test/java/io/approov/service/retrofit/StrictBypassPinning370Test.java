@@ -24,6 +24,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import com.criticalblue.approovsdk.Approov;
+import com.criticalblue.minisdk.testing.AttesterProxyController;
 
 import org.junit.After;
 import org.junit.Before;
@@ -121,7 +122,8 @@ public class StrictBypassPinning370Test {
         OkHttpClient client = ApproovService.getOkHttpClient();
         sendAndExpectDelivered(client);
 
-        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, "reinit-protect");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
         assertTrue(ApproovService.isApproovProtectionEnabled());
         try (Response response = client.newCall(new Request.Builder()
                 .url(fixture.server.url("/v1")).build()).execute()) {

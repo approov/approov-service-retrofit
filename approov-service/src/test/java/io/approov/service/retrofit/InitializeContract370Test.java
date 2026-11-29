@@ -79,9 +79,10 @@ public class InitializeContract370Test {
     public void setUp() {
         context = ApplicationProvider.getApplicationContext();
         AttesterProxyController.reset();
-        // the SDK holds CONFIG, as after the first initialize in the process; a
-        // "reinit..." comment makes the mini SDK accept it whatever it held before
-        Approov.initialize(context, CONFIG, "auto", "reinit-contract-setup");
+        // the SDK holds CONFIG, as after the first initialize in the process; the
+        // reset makes the mini SDK accept it whatever it held before
+        AttesterProxyController.resetSdkForTesting();
+        Approov.initialize(context, CONFIG, "auto", null);
         ApproovService.reset();
         sdk = RecordingSdk.install();
     }
@@ -97,11 +98,12 @@ public class InitializeContract370Test {
 
     @Test
     public void initializeForwardsConfigAndCommentAndEnablesBothFlags() {
-        ApproovService.initialize(context, CONFIG, "reinit-first");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(context, CONFIG, "comment");
 
         assertEquals(1, sdk.count("initialize"));
         assertEquals(CONFIG, sdk.lastInitializeConfig);
-        assertEquals("reinit-first", sdk.lastInitializeComment);
+        assertEquals("comment", sdk.lastInitializeComment);
         assertTrue(ApproovService.isApproovServiceEnabled());
         assertTrue(ApproovService.isApproovProtectionEnabled());
         assertNoFetch();
@@ -153,13 +155,15 @@ public class InitializeContract370Test {
 
     @Test
     public void aRepeatTheSdkPerformsAgainResetsTheConfiguration() {
-        ApproovService.initialize(context, CONFIG, "reinit-a");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(context, CONFIG, "comment");
         configureEverything();
 
-        // the SDK accepts a "reinit..." comment as a new initialization (true)
-        ApproovService.initialize(context, CONFIG, "reinit-b");
+        // an SDK reset as for a new process performs the repeat as a new initialization (true)
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(context, CONFIG, "comment");
 
-        assertEquals("reinit-b", sdk.lastInitializeComment);
+        assertEquals("comment", sdk.lastInitializeComment);
         assertTrue(ApproovService.isApproovProtectionEnabled());
         assertDefaultConfiguration();
     }
@@ -314,12 +318,13 @@ public class InitializeContract370Test {
     public void emptyThenValidConfigUpgradesToProtected() {
         ApproovService.initialize(context, "");
 
-        ApproovService.initialize(context, CONFIG, "reinit-upgrade");
+        AttesterProxyController.resetSdkForTesting();
+        ApproovService.initialize(context, CONFIG, "comment");
 
         assertTrue(ApproovService.isApproovServiceEnabled());
         assertTrue(ApproovService.isApproovProtectionEnabled());
         assertEquals(CONFIG, sdk.lastInitializeConfig);
-        assertEquals("reinit-upgrade", sdk.lastInitializeComment);
+        assertEquals("comment", sdk.lastInitializeComment);
         assertNoFetch();
     }
 

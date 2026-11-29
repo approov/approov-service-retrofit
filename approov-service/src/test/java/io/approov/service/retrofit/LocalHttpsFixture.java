@@ -79,7 +79,8 @@ final class LocalHttpsFixture {
      * while this layer may not be.
      */
     void initializeSdkElsewhere() {
-        Approov.initialize(context, CONFIG, "auto", "reinit-elsewhere");
+        AttesterProxyController.resetSdkForTesting();
+        Approov.initialize(context, CONFIG, "auto", null);
     }
 
     /** A builder whose TLS trusts the local server, as OS trust would. */
