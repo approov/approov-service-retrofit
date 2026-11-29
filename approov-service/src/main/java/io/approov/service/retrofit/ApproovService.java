@@ -1788,7 +1788,8 @@ class ApproovTokenInterceptor implements Interceptor {
      * its status allows is applied: on a token-protected API (SUCCESS) the token and trace headers,
      * the secure strings and any message signatures; on a secrets-only API (UNPROTECTED_URL) the secure
      * strings only; and on a failure status the service mutator lets proceed the token header with an empty token or the
-     * status and any trace header. A
+     * status and any trace header. A request that is not https, or whose token fetch returned BAD_URL, is returned
+     * unchanged. A
      * secure string that cannot be fetched has its status written in place of its placeholder. The
      * returned request carries an ApproovRequestFreshness marker describing the protection applied, so
      * that the network layer can strip and reapply it. A request that is not processed is returned
@@ -1857,6 +1858,14 @@ class ApproovTokenInterceptor implements Interceptor {
                 () -> mutator.handleInterceptorFetchTokenResult(tokenResults, url.toString()));
         if (tokenStatus == Approov.TokenFetchStatus.UNKNOWN_URL) {
             // a host not added to Approov has nothing added or substituted, whatever the mutator decided
+            logUndeliveredPlaceholders(request, undelivered, isConfigurationReason(url, tokenStatus), appQuery);
+            return request;
+        }
+        if ((tokenStatus == Approov.TokenFetchStatus.BAD_URL) || !url.isHttps()) {
+            // a request that is not https, or whose URL the SDK reports as BAD_URL, is sent exactly as the app
+            // wrote it when the mutator lets it proceed: no token or trace header, secure string or signature
+            ApproovLog.d(TAG, "Approov token fetch for " + url.host() + ": "
+                    + ApproovService.describeStatus(approovResults) + ", proceeding untouched");
             logUndeliveredPlaceholders(request, undelivered, isConfigurationReason(url, tokenStatus), appQuery);
             return request;
         }

@@ -9,6 +9,7 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 Entries marked **Breaking** need a source change. See [Upgrading from 3.5.x](README.md#upgrading-from-35x).
 
 ### Changed
+- Some requests to an Approov API domain are now sent as your app wrote them, with no token or trace header, secure strings or signature. This applies to a request that is not `https`, or whose token fetch returns `BAD_URL`, when the service mutator lets it go ahead. Under `CLOSE_FAILURE` it still fails with `BAD_URL`.
 - A missing install or account signature is logged as a warning once per process, and a request sent unsigned as an error once per process. Later occurrences are logged at debug level.
 - With `combined(decisions)`, a redirect or a stale protection refresh calls `handleInterceptorProcessedRequest` of your `decisions` mutator again only if its `supportsProtectionRefresh()` returns `true`. The signer still signs the request again.
 - A `Retrofit` instance or client that you get before `initialize` sends its requests without Approov protection until `initialize` runs, and protects them from then on. In 3.5.x it stayed unprotected. `initialize` and `setOkHttpClientBuilder` discard the kept `Retrofit` instances, so get them again afterwards. See [getRetrofit](REFERENCE.md#getretrofit).
