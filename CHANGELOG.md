@@ -10,6 +10,7 @@ Entries marked **Breaking** need a source change. See [Upgrading from 3.5.x](REA
 
 ### Changed
 - A missing install or account signature is logged as a warning once per process, and a request sent unsigned as an error once per process. Later occurrences are logged at debug level.
+- With `combined(decisions)`, a redirect or a stale protection refresh calls `handleInterceptorProcessedRequest` of your `decisions` mutator again only if its `supportsProtectionRefresh()` returns `true`. The signer still signs the request again.
 - A `Retrofit` instance or client that you get before `initialize` sends its requests without Approov protection until `initialize` runs, and protects them from then on. In 3.5.x it stayed unprotected. `initialize` and `setOkHttpClientBuilder` discard the kept `Retrofit` instances, so get them again afterwards. See [getRetrofit](REFERENCE.md#getretrofit).
 - BouncyCastle is replaced by Google Tink, bundled in the AAR and relocated, so it cannot clash with your own dependencies and the published POM adds none.
 - **Breaking:** The message signing helper classes moved from `io.approov.util.http.sfv` and `io.approov.util.sig` to `io.approov.util.retrofit.http.sfv` and `io.approov.util.retrofit.sig`. Update imports of classes such as `SignatureParameters` and `ComponentProvider`.
