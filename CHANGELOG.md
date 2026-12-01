@@ -4,6 +4,11 @@ All notable changes to this package will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+## [3.7.1] - YYYY-MM-DD
+
+### Changed
+- The missing signature warning and the unsigned request error are logged once per process at a level that shows them. A line that the logging level hides does not use up the one time.
+
 ## [3.7.0] - 2026-12-01
 
 Entries marked **Breaking** need a source change. See [Upgrading from 3.5.x](README.md#upgrading-from-35x).
