@@ -212,14 +212,17 @@ public class MutatorRuntimeException370Test {
         AttesterProxyController.resetSdkForTesting();
         ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
         // an app network interceptor that holds the next request past the refresh period when asked
-        ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder().addNetworkInterceptor(chain -> {
+        okhttp3.Interceptor holdInterceptor = chain -> {
             if (hold.getAndSet(false))
                 ShadowSystemClock.advanceBy(Duration.ofSeconds(10));
             return chain.proceed(chain.request());
-        }));
+        };
+        ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder().addNetworkInterceptor(holdInterceptor));
         ApproovService.addSubstitutionHeader("X-Api-Key", null);
         ApproovService.addSubstitutionQueryParam("key");
         probe = new RequestPathProbe(fixture);
+        // the enqueued path replaces the client builder, so the probe adds the interceptor to its own builder
+        RequestPathProbe.networkInterceptor = holdInterceptor;
     }
 
     @After
