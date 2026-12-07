@@ -73,18 +73,21 @@ public class ApproovRequestMutations {
     }
 
     /**
-     * Gets whether the layer is protecting the request again rather than for the first time.
+     * Gets whether the layer is refreshing the protection of a request that was held too long before it was
+     * sent.
      *
-     * @return true for a redirect or a stale protection refresh, false for the first protection
+     * @return true for a stale protection refresh, false for the first protection or a rebuilt attempt such
+     * as a redirect
      */
     boolean isProtectionRefresh() {
         return protectionRefresh;
     }
 
     /**
-     * Sets whether the layer is protecting the request again rather than for the first time.
+     * Sets whether the layer is refreshing the protection of a request that was held too long before it was
+     * sent.
      *
-     * @param protectionRefresh is true for a redirect or a stale protection refresh
+     * @param protectionRefresh is true for a stale protection refresh
      */
     void setProtectionRefresh(boolean protectionRefresh) {
         this.protectionRefresh = protectionRefresh;
