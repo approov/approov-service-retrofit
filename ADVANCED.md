@@ -186,7 +186,7 @@ ApproovService.setServiceMutator(
         ApproovDefaultMessageSigning.combined(ApproovServiceMutator.ALWAYS_PROCEED));
 ```
 
-If `decisions` is a mutator of your own whose `supportsProtectionRefresh()` returns `false`, a request held past the refresh period keeps the headers that its `handleInterceptorProcessedRequest` added. The signer signs that request again. A redirect or an authenticator retry calls that hook again, and then the signer signs the request.
+If `decisions` is a mutator of your own whose `supportsProtectionRefresh()` returns `false`, a request held past the refresh period keeps the headers that its `handleInterceptorProcessedRequest` added, except a header with a value that holds the Approov token. The signer signs that request again. A redirect or an authenticator retry calls that hook again, and then the signer signs the request. If that hook moves the token to a header of its own, return `true` from `supportsProtectionRefresh()`. Otherwise a request held past the refresh period carries its fresh token in the default token header.
 
 ## Header names
 

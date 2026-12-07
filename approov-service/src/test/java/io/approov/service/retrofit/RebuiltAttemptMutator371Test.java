@@ -211,6 +211,34 @@ public class RebuiltAttemptMutator371Test {
     }
 
     @Test
+    public void aCombinedSignerDoesNotSendTheFirstPassTokenAgainOnAStaleRefresh() throws Exception {
+        RenamingMutator decisions = new RenamingMutator();
+        AtomicInteger attempts = new AtomicInteger();
+        Interceptor hold = chain -> {
+            if (attempts.getAndIncrement() == 0)
+                ShadowSystemClock.advanceBy(Duration.ofSeconds(10));
+            return chain.proceed(chain.request());
+        };
+        start(ApproovDefaultMessageSigning.combined(decisions), null);
+        ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder().addNetworkInterceptor(hold));
+        fixture.protectedServer.enqueue(new MockResponse().setBody("ok"));
+        try (Response response = ApproovService.getOkHttpClient().newCall(request("/held")).execute()) {
+            assertEquals(200, response.code());
+        }
+        RecordedRequest recorded = take();
+        assertEquals("the decisions do not support a refresh, so their hook runs once", 1,
+                decisions.processed.get());
+        assertNull("the renamed header held the first-pass token, so the refresh does not restore it",
+                recorded.getHeader(RENAMED));
+        assertEquals("the refresh carries one token, the fresh one", 1,
+                recorded.getHeaders().values("Approov-Token").size());
+        String input = recorded.getHeader("Signature-Input");
+        assertNotNull("the refreshed request is signed", input);
+        assertTrue("the signature covers the token the request carries: " + input,
+                input.contains("\"approov-token\""));
+    }
+
+    @Test
     public void aCombinedSignerRenamesAndSignsASameOriginRedirect() throws Exception {
         RenamingMutator decisions = new RenamingMutator();
         start(ApproovDefaultMessageSigning.combined(decisions), null);

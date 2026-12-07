@@ -7,7 +7,7 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 ## [3.7.1] - 2026-12-07
 
 ### Changed
-- With `combined(decisions)`, a stale protection refresh keeps the headers that the `handleInterceptorProcessedRequest` of your `decisions` mutator added, when that mutator does not support a refresh. The signer signs the request again. A redirect or an `Authenticator` retry calls that hook again, and then the signer signs the request.
+- With `combined(decisions)`, a stale protection refresh keeps the headers that the `handleInterceptorProcessedRequest` of your `decisions` mutator added, when that mutator does not support a refresh. A header with a value that holds the Approov token is not kept, so that the refresh does not send the old token again. The signer signs the request again. A redirect or an `Authenticator` retry calls that hook again, and then the signer signs the request.
 - A redirect, an `Authenticator` retry or another rebuilt attempt calls `handleInterceptorProcessedRequest` of your mutator again, whatever `supportsProtectionRefresh()` returns, so the request keeps the headers it renames or adds. `supportsProtectionRefresh()` now controls only the stale protection refresh.
 - If the server redirects a request that went out as your app wrote it, such as an `http` request, to `https`, the package protects the redirect as a new request and calls `handleInterceptorProcessedRequest` of your mutator for it.
 - The missing signature warning and the unsigned request error are logged once per process at a level that shows them. A line that the logging level hides does not use up the one time.

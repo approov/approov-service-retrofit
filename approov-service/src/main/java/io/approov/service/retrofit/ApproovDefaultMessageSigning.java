@@ -327,6 +327,8 @@ public class ApproovDefaultMessageSigning implements ApproovServiceMutator {
         Request processed = request;
         boolean refresh = (changes != null) && changes.isProtectionRefresh();
         if (!refresh || decisions().supportsProtectionRefresh()) {
+            // the token is read before the decisions run, since they can move it and change the token header key
+            String token = tokenOf(request, changes);
             processed = decisions().handleInterceptorProcessedRequest(request, changes);
             if (processed == null) {
                 // the interceptor reports a null result as a failure of this hook
@@ -335,7 +337,7 @@ public class ApproovDefaultMessageSigning implements ApproovServiceMutator {
             // the headers the decisions added are recorded on the first pass and on a rebuilt attempt, so that
             // a stale refresh that does not call their hook again can restore them
             if ((changes != null) && !refresh)
-                changes.setDecisionsHeaders(addedHeaders(request, processed));
+                changes.setDecisionsHeaders(addedHeaders(request, processed, token));
         } else if ((changes != null) && (changes.getDecisionsHeaders() != null)) {
             // a stale refresh stripped the headers the decisions added, so they are restored as they were
             Headers restored = changes.getDecisionsHeaders();
@@ -355,17 +357,35 @@ public class ApproovDefaultMessageSigning implements ApproovServiceMutator {
         }
     }
 
-    // the headers present on after but not on before, with all their values, or null if there are none
-    private static Headers addedHeaders(Request before, Request after) {
-        List<String> names = ApproovRequestFreshness.addedHeaderNames(before, after);
-        if (names.isEmpty())
+    // the Approov token that the request carries, without its prefix, or null if it carries none
+    private static String tokenOf(Request request, ApproovRequestMutations changes) {
+        if ((changes == null) || (changes.getTokenHeaderKey() == null))
             return null;
+        String value = request.header(changes.getTokenHeaderKey());
+        if (value == null)
+            return null;
+        String prefix = changes.getTokenHeaderPrefix();
+        String token = value.startsWith(prefix) ? value.substring(prefix.length()) : value;
+        return token.isEmpty() ? null : token;
+    }
+
+    // the headers present on after but not on before, with all their values, or null if there are none; a
+    // header with a value that holds the token is left out, as a stale refresh must not send that token again
+    private static Headers addedHeaders(Request before, Request after, String token) {
+        List<String> names = ApproovRequestFreshness.addedHeaderNames(before, after);
         Headers.Builder added = new Headers.Builder();
         for (String name : names) {
-            for (String value : after.headers(name))
+            List<String> values = after.headers(name);
+            boolean holdsToken = false;
+            for (String value : values)
+                holdsToken |= (token != null) && value.contains(token);
+            if (holdsToken)
+                continue;
+            for (String value : values)
                 added.addUnsafeNonAscii(name, value);
         }
-        return added.build();
+        Headers headers = added.build();
+        return (headers.size() == 0) ? null : headers;
     }
 
     /**
