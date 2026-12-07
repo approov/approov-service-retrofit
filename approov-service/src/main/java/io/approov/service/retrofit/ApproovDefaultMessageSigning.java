@@ -44,6 +44,7 @@ import io.approov.util.retrofit.http.sfv.ListElement;
 import io.approov.util.retrofit.sig.ComponentProvider;
 import io.approov.util.retrofit.sig.SignatureBaseBuilder;
 import io.approov.util.retrofit.sig.SignatureParameters;
+import okhttp3.Headers;
 import okhttp3.HttpUrl;
 import okhttp3.Request;
 import okhttp3.RequestBody;
@@ -115,9 +116,10 @@ public class ApproovDefaultMessageSigning implements ApproovServiceMutator {
         unsignedLogged.set(false);
     }
 
-    // logs that a request proceeds unsigned, as an error the first time in the process and at debug level after
+    // logs that a request proceeds unsigned, as an error the first time in the process and at debug level after;
+    // the first time is only used up when the error is written, so that a level set later still shows it once
     private static void logUnsigned(String line) {
-        if (unsignedLogged.compareAndSet(false, true))
+        if (ApproovLog.isEnabled(ApproovLogLevel.ERROR) && unsignedLogged.compareAndSet(false, true))
             ApproovLog.e(TAG, line);
         else
             ApproovLog.d(TAG, line);
@@ -139,8 +141,9 @@ public class ApproovDefaultMessageSigning implements ApproovServiceMutator {
      * mutator, such as ApproovServiceMutator.ALWAYS_PROCEED or your own. Every decision hook calls the hook of
      * that mutator. The processed request hook calls the processed request hook of that mutator first and
      * then signs the result, so that the signature covers any change that mutator makes. When the layer
-     * protects a request again, for a redirect or a stale protection refresh, the request is
-     * signed again, but the processed request hook of that mutator is called again only if its
+     * protects a rebuilt attempt, such as a redirect or a retry, the processed request hook of that mutator
+     * is called again and the request is signed again. On a stale protection refresh the request is signed
+     * again, but the processed request hook of that mutator is called again only if its
      * supportsProtectionRefresh returns true. Nothing is signed
      * until a default factory or a host factory is set. Apps use combined(ApproovServiceMutator) to get a
      * signer.
@@ -303,8 +306,8 @@ public class ApproovDefaultMessageSigning implements ApproovServiceMutator {
      * Signs the request, if it carries the Approov token header, with the signatures configured for its
      * host. This is called by the interceptor after all the other changes Approov makes to the request, and
      * again whenever its protection is refreshed. The processed request hook of the mutator whose decisions
-     * the signer makes is called first, so that the signature covers any change it makes. When the request
-     * is protected again, that hook is called only if that mutator supports a protection refresh.
+     * the signer makes is called first, so that the signature covers any change it makes. On a stale
+     * protection refresh, that hook is called only if that mutator supports a protection refresh.
      *
      * @param request is the request to sign
      * @param changes is the mutations applied to the request by Approov
@@ -317,15 +320,34 @@ public class ApproovDefaultMessageSigning implements ApproovServiceMutator {
     public Request handleInterceptorProcessedRequest(Request request, ApproovRequestMutations changes)
             throws ApproovException {
         // the decisions make their changes before signing, and an exception they throw is theirs rather than a
-        // signing decision, so it is called outside the try below; when the request is protected again, the
-        // hook of decisions that do not support a refresh is not called again, but the request is still signed
-        // again so that it never carries an expired signature
+        // signing decision, so it is called outside the try below; on a stale protection refresh, the hook of
+        // decisions that do not support a refresh is not called again, but the request is still signed again
+        // so that it never carries an expired signature; a rebuilt attempt is not a refresh, so the hook is
+        // called again for it
         Request processed = request;
-        if ((changes == null) || !changes.isProtectionRefresh() || decisions().supportsProtectionRefresh())
+        boolean refresh = (changes != null) && changes.isProtectionRefresh();
+        if (!refresh || decisions().supportsProtectionRefresh()) {
+            // the token is read before the decisions run, since they can move it and change the token header key
+            String token = tokenOf(request, changes);
             processed = decisions().handleInterceptorProcessedRequest(request, changes);
-        if (processed == null) {
-            // the interceptor reports a null result as a failure of this hook
-            return null;
+            if (processed == null) {
+                // the interceptor reports a null result as a failure of this hook
+                return null;
+            }
+            // the headers the decisions added are recorded on the first pass and on a rebuilt attempt, so that
+            // a stale refresh that does not call their hook again can restore them
+            if ((changes != null) && !refresh)
+                changes.setDecisionsHeaders(addedHeaders(request, processed, token));
+        } else if ((changes != null) && (changes.getDecisionsHeaders() != null)) {
+            // a stale refresh stripped the headers the decisions added, so they are restored as they were
+            Headers restored = changes.getDecisionsHeaders();
+            Request.Builder builder = processed.newBuilder();
+            for (String name : restored.names()) {
+                builder.removeHeader(name);
+                for (String value : restored.values(name))
+                    builder.addHeader(name, value);
+            }
+            processed = builder.build();
         }
         try {
             return sign(processed, changes);
@@ -335,10 +357,41 @@ public class ApproovDefaultMessageSigning implements ApproovServiceMutator {
         }
     }
 
+    // the Approov token that the request carries, without its prefix, or null if it carries none
+    private static String tokenOf(Request request, ApproovRequestMutations changes) {
+        if ((changes == null) || (changes.getTokenHeaderKey() == null))
+            return null;
+        String value = request.header(changes.getTokenHeaderKey());
+        if (value == null)
+            return null;
+        String prefix = changes.getTokenHeaderPrefix();
+        String token = value.startsWith(prefix) ? value.substring(prefix.length()) : value;
+        return token.isEmpty() ? null : token;
+    }
+
+    // the headers present on after but not on before, with all their values, or null if there are none; a
+    // header with a value that holds the token is left out, as a stale refresh must not send that token again
+    private static Headers addedHeaders(Request before, Request after, String token) {
+        List<String> names = ApproovRequestFreshness.addedHeaderNames(before, after);
+        Headers.Builder added = new Headers.Builder();
+        for (String name : names) {
+            List<String> values = after.headers(name);
+            boolean holdsToken = false;
+            for (String value : values)
+                holdsToken |= (token != null) && value.contains(token);
+            if (holdsToken)
+                continue;
+            for (String value : values)
+                added.addUnsafeNonAscii(name, value);
+        }
+        Headers headers = added.build();
+        return (headers.size() == 0) ? null : headers;
+    }
+
     /**
-     * Message signing supports a protection refresh, which signs the refreshed request again. The processed
-     * request hook of the mutator whose decisions the signer makes is called again only if that mutator
-     * supports a refresh itself.
+     * Message signing supports a protection refresh, which signs the refreshed request again. On a stale
+     * protection refresh, the processed request hook of the mutator whose decisions the signer makes is
+     * called again only if that mutator supports a refresh itself.
      *
      * @return true
      */
@@ -493,7 +546,7 @@ public class ApproovDefaultMessageSigning implements ApproovServiceMutator {
             String line = "Message signing: " + entry.getKey() + " signature " + entry.getValue()
                     + ", signed without it";
             AtomicBoolean logged = SIG_ID_INSTALL.equals(entry.getKey()) ? installMissingLogged : accountMissingLogged;
-            if (logged.compareAndSet(false, true))
+            if (ApproovLog.isEnabled(ApproovLogLevel.WARNING) && logged.compareAndSet(false, true))
                 ApproovLog.w(TAG, line);
             else
                 ApproovLog.d(TAG, line);

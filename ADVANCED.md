@@ -158,7 +158,7 @@ ApproovService.setServiceMutator(new ProceedAndSign());
 
 When you write such a mutator:
 
-* Return `true` from `supportsProtectionRefresh()`. Otherwise a request held past the refresh period goes out with its old token and signature. A redirect or an authenticator retry goes out unsigned. Your `handleInterceptorProcessedRequest` then runs again on each of those attempts, so keep it safe to repeat.
+* Return `true` from `supportsProtectionRefresh()`. Otherwise a request held past the refresh period goes out with its old token and signature. Your `handleInterceptorProcessedRequest` runs again on a refresh, a redirect and an authenticator retry, so keep it safe to repeat.
 * To change the request before it is signed, make your change first and then call the signer.
 * Let an exception from the signer propagate unchanged. A required body digest that cannot be generated then fails the request, as it does when the signer is installed on its own.
 
@@ -185,6 +185,8 @@ ApproovService.setServiceMutator(
 ApproovService.setServiceMutator(
         ApproovDefaultMessageSigning.combined(ApproovServiceMutator.ALWAYS_PROCEED));
 ```
+
+If `decisions` is a mutator of your own whose `supportsProtectionRefresh()` returns `false`, a request held past the refresh period keeps the headers that its `handleInterceptorProcessedRequest` added, except a header with a value that holds the Approov token. The signer signs that request again. A redirect or an authenticator retry calls that hook again, and then the signer signs the request. If that hook moves the token to a header of its own, return `true` from `supportsProtectionRefresh()`. Otherwise a request held past the refresh period carries its fresh token in the default token header.
 
 ## Header names
 
@@ -346,7 +348,7 @@ The hooks:
 | `handleInterceptorFetchTokenResult` | given the token fetch result, whether to send the request with its Approov headers, send it without them, or abort it |
 | `handleInterceptorHeaderSubstitutionResult`, `handleInterceptorQueryParamSubstitutionResult` | whether to apply a secure string substitution |
 | `handleInterceptorProcessedRequest` | final changes to the processed request. The signer signs here, so a mutator that calls it makes its own changes first |
-| `supportsProtectionRefresh` | whether the processed request callback may run again on a stale request, a redirect or a retry with changed headers (see [setStaleProtectionRefreshPeriod](REFERENCE.md#setstaleprotectionrefreshperiod)) |
+| `supportsProtectionRefresh` | whether the processed request callback may run again on a stale request. A redirect or a retry always runs it again (see [setStaleProtectionRefreshPeriod](REFERENCE.md#setstaleprotectionrefreshperiod)) |
 | `handlePinningShouldProcessRequest` | whether Approov connection checks (Managed Trust Roots or configured public keys) apply to a request |
 | `handlePrecheckResult`, `handleFetchTokenResult`, `handleFetchSecureStringResult`, `handleFetchCustomJWTResult` | how the direct methods turn a result into an exception |
 

@@ -36,14 +36,15 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLog;
+import org.robolectric.shadows.ShadowSystemClock;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 import okhttp3.Request;
-import okhttp3.mockwebserver.MockResponse;
 
 /**
  * A RuntimeException thrown by the app's own service mutator
@@ -61,6 +62,7 @@ import okhttp3.mockwebserver.MockResponse;
 public class MutatorRuntimeException370Test {
     private LocalHttpsFixture fixture;
     private RequestPathProbe probe;
+    private final AtomicBoolean hold = new AtomicBoolean();
 
     /**
      * A mutator with the default decisions that throws from one chosen hook, and
@@ -209,10 +211,18 @@ public class MutatorRuntimeException370Test {
         ApproovService.reset();
         AttesterProxyController.resetSdkForTesting();
         ApproovService.initialize(fixture.context, LocalHttpsFixture.CONFIG, null);
-        ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder());
+        // an app network interceptor that holds the next request past the refresh period when asked
+        okhttp3.Interceptor holdInterceptor = chain -> {
+            if (hold.getAndSet(false))
+                ShadowSystemClock.advanceBy(Duration.ofSeconds(10));
+            return chain.proceed(chain.request());
+        };
+        ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder().addNetworkInterceptor(holdInterceptor));
         ApproovService.addSubstitutionHeader("X-Api-Key", null);
         ApproovService.addSubstitutionQueryParam("key");
         probe = new RequestPathProbe(fixture);
+        // the enqueued path replaces the client builder, so the probe adds the interceptor to its own builder
+        RequestPathProbe.networkInterceptor = holdInterceptor;
     }
 
     @After
@@ -229,17 +239,14 @@ public class MutatorRuntimeException370Test {
             case "handleInterceptorQueryParamSubstitutionResult":
                 return new Request.Builder().url(fixture.server.url("/p?key=the-key")).build();
             case "supportsProtectionRefresh":
-                // the redirect followup is reprotected at the network layer, which asks
-                // the mutator whether its callback may be invoked again
-                fixture.server.enqueue(new MockResponse().setResponseCode(302).setHeader("Location", "/next"));
-                return new Request.Builder().url(fixture.server.url("/start")).build();
+                // a request held past the refresh period is refreshed at the network layer,
+                // which asks the mutator whether its callback may be invoked again; a
+                // redirect does not ask, as it always invokes the callback again
+                hold.set(true);
+                return new Request.Builder().url(fixture.server.url("/p")).build();
             default:
                 return new Request.Builder().url(fixture.server.url("/p")).build();
         }
-    }
-
-    private static int requestsBeforeHook(String hook) {
-        return "supportsProtectionRefresh".equals(hook) ? 1 : 0;
     }
 
     private static boolean loggedErrorNaming(String hook) {
@@ -267,10 +274,7 @@ public class MutatorRuntimeException370Test {
                     assertTrue(what + ": the message names the hook: " + e.getMessage(),
                             e.getMessage().contains(hook));
                     assertTrue(what + ": an error naming the hook is logged", loggedErrorNaming(hook));
-                    assertEquals(what + ": requests sent", requestsBeforeHook(hook),
-                            fixture.server.getRequestCount() - before);
-                    for (int i = 0; i < requestsBeforeHook(hook); i++)
-                        fixture.server.takeRequest(1, TimeUnit.SECONDS);
+                    assertEquals(what + ": requests sent", 0, fixture.server.getRequestCount() - before);
                 }
             }
         }

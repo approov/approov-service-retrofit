@@ -45,8 +45,8 @@ import okhttp3.mockwebserver.RecordedRequest;
  * implements ApproovServiceMutator, makes the ALWAYS_PROCEED token decision, calls an
  * ApproovDefaultMessageSigning from its own processed request hook and supports a protection refresh. A
  * request is signed on SUCCESS, a failure that proceeds to an Approov API domain is signed over its empty
- * token header, and a same-origin redirect is signed again. Without the refresh support the redirect goes
- * unsigned.
+ * token header, and a same-origin redirect is signed again. A redirect calls the processed request hook
+ * again whatever the refresh support, so it is signed again without the refresh support too.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE)
@@ -187,7 +187,7 @@ public class SignerComposition370Test {
     }
 
     @Test
-    public void withoutRefreshSupportASameOriginRedirectGoesUnsigned() throws Exception {
+    public void withoutRefreshSupportASameOriginRedirectIsSignedAgain() throws Exception {
         start(new ProceedAndSignWithoutRefresh());
         fixture.protectedServer.enqueue(new MockResponse().setResponseCode(302)
                 .setHeader("Location", fixture.protectedServer.url("/next")));
@@ -199,7 +199,7 @@ public class SignerComposition370Test {
         RecordedRequest second = fixture.protectedServer.takeRequest(5, TimeUnit.SECONDS);
         assertNotNull("redirect not followed", second);
         assertNotNull("the redirect is protected again", second.getHeader("Approov-Token"));
-        assertNull("the first hop's signature is stripped and not made again", second.getHeader("Signature"));
-        assertNull("the first hop's signature is stripped and not made again", second.getHeader("Signature-Input"));
+        assertInstallSigned("a rebuilt attempt calls the processed request hook whatever the refresh support",
+                second);
     }
 }

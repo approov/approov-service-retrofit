@@ -56,8 +56,9 @@ import okhttp3.mockwebserver.RecordedRequest;
 /**
  * The signer makes the decisions of another mutator: every decision hook calls the hook of that mutator, and
  * its processed request hook calls the one of that mutator first and then signs the result. When the layer
- * protects a request again (a redirect or a stale protection refresh), the signer signs it again
- * but calls the processed request hook of that mutator only if that mutator supports a refresh.
+ * protects a rebuilt attempt (a redirect or a retry), the signer calls that hook again and signs the attempt.
+ * On a stale protection refresh, the signer signs the request again but calls the processed request hook of
+ * that mutator only if that mutator supports a refresh.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE)
@@ -356,12 +357,14 @@ public class CombinedSigning371Test {
     }
 
     @Test
-    public void aSameOriginRedirectIsSignedButNotProcessedAgainByDecisionsThatDoNotSupportARefresh()
-            throws Exception {
+    public void aSameOriginRedirectIsProcessedAgainByDecisionsThatDoNotSupportARefresh() throws Exception {
         CountingDecisions decisions = new CountingDecisions(false);
         List<RecordedRequest> recorded = sendRedirected(decisions);
-        assertEquals("the processed request hook of the decisions runs once", 1, decisions.processed.get());
+        assertEquals("the processed request hook of the decisions runs for each request", 2,
+                decisions.processed.get());
         assertEquals("app", recorded.get(0).getHeader("Decisions"));
+        assertEquals("a rebuilt attempt is not a refresh, so the decisions add their header again",
+                Collections.singletonList("app"), recorded.get(1).getHeaders().values("Decisions"));
         assertSignedWithBoth("the first request", recorded.get(0));
         assertSignedWithBoth("the redirect", recorded.get(1));
     }
@@ -384,7 +387,38 @@ public class CombinedSigning371Test {
         assertEquals("the processed request hook of the decisions runs once", 1, decisions.processed.get());
         assertEquals("the request is signed on the first pass and again on the refresh", 2,
                 sdk.count("getInstallMessageSignature"));
+        assertEquals("the refresh keeps the header the decisions added, once",
+                Collections.singletonList("app"), recorded.getHeaders().values("Decisions"));
         assertSignedWithBoth("the refreshed request", recorded);
+    }
+
+    @Test
+    public void aStaleRequestThatIsRedirectedIsProcessedAgainForTheRedirect() throws Exception {
+        CountingDecisions decisions = new CountingDecisions(false);
+        start();
+        ApproovService.setServiceMutator(ApproovDefaultMessageSigning.combined(decisions));
+        AtomicInteger attempts = new AtomicInteger();
+        Interceptor hold = chain -> {
+            if (attempts.getAndIncrement() == 0)
+                ShadowSystemClock.advanceBy(Duration.ofSeconds(10));
+            return chain.proceed(chain.request());
+        };
+        ApproovService.setOkHttpClientBuilder(fixture.trustingBuilder().addNetworkInterceptor(hold));
+        fixture.protectedServer.enqueue(new MockResponse().setResponseCode(302).setHeader("Location", "/next"));
+        fixture.protectedServer.enqueue(new MockResponse().setBody("ok"));
+        try (Response response = ApproovService.getOkHttpClient().newCall(request("/start")).execute()) {
+            assertEquals(200, response.code());
+        }
+        RecordedRequest held = fixture.protectedServer.takeRequest(5, TimeUnit.SECONDS);
+        RecordedRequest redirect = fixture.protectedServer.takeRequest(5, TimeUnit.SECONDS);
+        assertNotNull(held);
+        assertNotNull(redirect);
+        assertEquals("the refreshed request keeps the header", "app", held.getHeader("Decisions"));
+        assertEquals("the redirect is processed again by the decisions, once",
+                Collections.singletonList("app"), redirect.getHeaders().values("Decisions"));
+        assertEquals("the processed request hook of the decisions runs on the first pass and for the redirect, "
+                + "not on the refresh", 2, decisions.processed.get());
+        assertSignedWithBoth("the redirect", redirect);
     }
 
     @Test

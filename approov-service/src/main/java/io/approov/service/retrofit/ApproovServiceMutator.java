@@ -393,7 +393,9 @@ public interface ApproovServiceMutator {
      * handleInterceptorProcessedRequest again, so it must only be enabled if the callback is safe to invoke
      * more than once per request. Note that any other changes the callback makes, such as modifying
      * existing header values in place, are not undone. This returns false by default so that custom
-     * implementations are never reinvoked unless they opt in.
+     * implementations are never reinvoked on a stale request unless they opt in. This controls the stale
+     * refresh only: an attempt that OkHttp or the app rebuilt, such as a redirect or an Authenticator retry,
+     * always has its headers stripped and handleInterceptorProcessedRequest invoked again.
      *
      * @return true if the refresh may reinvoke handleInterceptorProcessedRequest, false to prevent any
      * refresh
