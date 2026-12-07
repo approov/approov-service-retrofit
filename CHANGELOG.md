@@ -4,7 +4,7 @@ All notable changes to this package will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
-## [3.7.1] - YYYY-MM-DD
+## [3.7.1] - 2026-12-07
 
 ### Changed
 - With `combined(decisions)`, a stale protection refresh keeps the headers that the `handleInterceptorProcessedRequest` of your `decisions` mutator added, when that mutator does not support a refresh. The signer signs the request again. A redirect or an `Authenticator` retry calls that hook again, and then the signer signs the request.
