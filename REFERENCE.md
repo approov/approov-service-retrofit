@@ -524,6 +524,8 @@ If a request was held for longer than this period, its protection (the Approov t
 
 Because the callback runs again, a refresh only happens if the mutator's `supportsProtectionRefresh()` returns `true`. `ApproovServiceMutator.DEFAULT`, `CLOSE_FAILURE` and `ALWAYS_PROCEED` support it. A custom `ApproovServiceMutator` must opt in by overriding `supportsProtectionRefresh()`, once its callback is safe to run more than once per request.
 
+A redirect or an `Authenticator` retry is not a refresh. For such an attempt, the package removes the headers that the callback added and calls the callback again, whatever `supportsProtectionRefresh()` returns. It does not undo a change that the callback made to a header your app set, so the callback applies that change a second time.
+
 Set the period comfortably below the message signature expiry, which is 15 seconds by default. Set it high enough that ordinary requests are not processed twice. The default is 3000 ms, and `initialize` puts it back. A value of zero or less turns the refresh off.
 
 **Java:**
